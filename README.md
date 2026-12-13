@@ -100,7 +100,7 @@ $ bname -F
 xXxXxXxXxXxXxXxXxXxXxXxX X bname ver - [26.10.11]
 
 ```
-This one was generated on my Main rig
+Hazard: This one was generated on my Main rig, leaked my stats
 
 ### HazardBSD Detection
 
