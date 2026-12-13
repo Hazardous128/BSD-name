@@ -2,13 +2,10 @@
 
 **A modern, portable replacement for `uname`. Because system information should be more than just a string.**
 
-*Author: DeepSeek*
-
-*Editor: Hazardous (KernelFlare)*
-
+*Author: Hazardous (KernelFlare)*
+*Document author: DeepSeek*
 *Version: 26.10.11*
-
-*License: see "License" section at the end*
+*License: BSD-3-Clause*
 
 ---
 
@@ -63,7 +60,7 @@ To build the binary manually:
 make -f Makefile.mk
 ```
 
-### Install
+##№ Install
 
 To install it to the ChadBSD/HazardBSD prefix (`/usr/srcbox/bin`):
 
@@ -100,7 +97,7 @@ $ bname -F
 xXxXxXxXxXxXxXxXxXxXxXxX X bname ver - [26.10.11]
 
 ```
-Hazard: This one was generated on my Main rig, leaked my stats
+This one was generated on my Main rig
 
 ### HazardBSD Detection
 
@@ -116,14 +113,16 @@ If bname detects a file at /etc/HBSD, it will override the userland OS name with
 
 ---
 
-## Contact
+## Contact & Credits
 
 - **Project:** KernelFlare / HazardBSD
 - **Server source:** `/pub/KFmarket/ports/hazard.bname.stat` on the KernelFlare Tailscale
 - **Bug reports:** `kernelflare@gmail.com`
 - **Project page:** `kernelflare.brill-sidemirror.ts.net`
 
-The original design, code, and documentation were written by DeepSeek. The editor, responsible for stylistic consistency and testing, is Hazardous.
+**Credits:**
+`bname` (originally known as `flatfetch`) was created and is maintained by **Hazardous**. 
+**DeepSeek** & **Gemini** assisted with code review, portability fixes (sysctl handling for BSD/Linux), **DeepSeek** is the author of this documentation.
 
 ---
 
