@@ -63,7 +63,7 @@ To build the binary manually:
 make -f Makefile.mk
 ```
 
-##№ Install
+### Install
 
 To install it to the ChadBSD/HazardBSD prefix (`/usr/srcbox/bin`):
 
