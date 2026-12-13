@@ -17,7 +17,7 @@
     #include <sys/sysinfo.h>
 #endif
 //#define COLOR "\033[48;2;R;G;B"
-#define BK "\x1B[38;02;02;02;02;48;2;22;22;22m"
+#define BK "\x1B[38;2;02;02;02;48;2;22;22;22m"
 #define RD "\x1B[31m"
 #define GN "\x1B[32m"
 #define YL "\x1B[33m"
@@ -38,7 +38,8 @@ static char os_userland[128] = "Unknown";
 static char kernvers[64] = "NaN";
 static char uservers[64] = "NaN";
 static char buildid[128] = "NaN";
-
+static double max_freq_mhz = 0.0;
+static char procname[256] = "Unknown CPU";
 struct utsname buffer;
 
 int
@@ -99,58 +100,6 @@ native_bsd_versions(void)
 
 int
 bsdfetch(void) {
-    //# cpu
-    double max_freq_mhz = 0.0;
-    char procname[256] = "Unknown CPU";
-    #if defined(__linux__)
-    FILE *fp = fopen("/sys/devices/system/cpu/cpu0/cpufreq/cpuinfo_max_freq", "r");
-    if (fp) {
-        unsigned int max_freq_khz = 0;
-        if (fscanf(fp, "%u", &max_freq_khz) == 1) {
-            max_freq_mhz = max_freq_khz / 1000.0;
-        }
-        fclose(fp);
-    }
-    FILE *cpuinfo = fopen("/proc/cpuinfo", "r");
-    if (cpuinfo) {
-        char line[256];
-        while (fgets(line, sizeof(line), cpuinfo)) {
-            if (strncmp(line, "model name", 10) == 0) {
-                char *colon = strchr(line, ':');
-                if (colon) {
-                    colon++;
-                    while (*colon == ' ' || *colon == '\t') colon++;
-                    colon[strcspn(colon, "\r\n")] = '\0';
-                    snprintf(procname, sizeof(procname), "%s", colon);
-                    break;
-                }
-            }
-        }
-        fclose(cpuinfo);
-    }
-    #else
-    #if defined(__FreeBSD__)
-    int clockrate = 0;
-    size_t clock_len = sizeof(clockrate);
-    if (sysctlbyname("hw.clockrate", &clockrate, &clock_len, NULL, 0) == 0) {
-        max_freq_mhz = (double)clockrate;
-    }
-    size_t proclen = sizeof(procname);
-    if (sysctlbyname("hw.model", procname, &proclen, NULL, 0) != 0) {
-            snprintf(procname, sizeof(procname), "Unknown CPU");
-    }
-    #else
-    int mib_model[2] = {CTL_HW, HW_MODEL};
-    size_t proclen = sizeof(procname);
-    if (sysctl(mib_model, 2, procname, &proclen, NULL, 0) != 0) {
-        snprintf(procname, sizeof(procname), "Unknown CPU");
-    }
-    #endif
-    size_t plen = strlen(procname);
-    while (plen > 0 && (procname[plen - 1] == ' ' || procname[plen - 1] == '\t' || procname[plen - 1] == '\n')) {
-        procname[--plen] = '\0';
-    }
-    #endif
     //# ram n swap
     long pages = sysconf(_SC_PHYS_PAGES);
     #if defined(_SC_PAGESIZE)
@@ -168,13 +117,13 @@ bsdfetch(void) {
     if (sysinfo(&s_info) == 0) {
         total_swap_mb = ((long long)s_info.totalswap * s_info.mem_unit) / (1024 * 1024);
     }
-    #elif defined(__FreeBSD__)
+    #elif defined(__FreeBSD__) || defined(__DragonFly__)
     unsigned long total_swap_bytes = 0;
     size_t swap_len = sizeof(total_swap_bytes);
     if (sysctlbyname("vm.swap_total", &total_swap_bytes, &swap_len, NULL, 0) == 0) {
         total_swap_mb = (long long)total_swap_bytes / (1024 * 1024);
     }
-    #elif defined(__NetBSD__) || defined(__OpenBSD__) || defined(__DragonFly__)
+    #elif defined(__NetBSD__) || defined(__OpenBSD__)
     int mib[3];
     size_t len;
     mib[0] = CTL_VM;
@@ -238,6 +187,55 @@ bsdfetch(void) {
 }
 int
 main(int argc, char *argv[]){
+    #if defined(__linux__)
+    FILE *fp = fopen("/sys/devices/system/cpu/cpu0/cpufreq/cpuinfo_max_freq", "r");
+    if (fp) {
+        unsigned int max_freq_khz = 0;
+        if (fscanf(fp, "%u", &max_freq_khz) == 1) {
+            max_freq_mhz = max_freq_khz / 1000.0;
+        }
+        fclose(fp);
+    }
+    FILE *cpuinfo = fopen("/proc/cpuinfo", "r");
+    if (cpuinfo) {
+        char line[256];
+        while (fgets(line, sizeof(line), cpuinfo)) {
+            if (strncmp(line, "model name", 10) == 0) {
+                char *colon = strchr(line, ':');
+                if (colon) {
+                    colon++;
+                    while (*colon == ' ' || *colon == '\t') colon++;
+                    colon[strcspn(colon, "\r\n")] = '\0';
+                    snprintf(procname, sizeof(procname), "%s", colon);
+                    break;
+                }
+            }
+        }
+        fclose(cpuinfo);
+    }
+    #else
+    #if defined(__FreeBSD__)
+    int clockrate = 0;
+    size_t clock_len = sizeof(clockrate);
+    if (sysctlbyname("hw.clockrate", &clockrate, &clock_len, NULL, 0) == 0) {
+        max_freq_mhz = (double)clockrate;
+    }
+    size_t proclen = sizeof(procname);
+    if (sysctlbyname("hw.model", procname, &proclen, NULL, 0) != 0) {
+            snprintf(procname, sizeof(procname), "Unknown CPU");
+    }
+    #else
+    int mib_model[2] = {CTL_HW, HW_MODEL};
+    size_t proclen = sizeof(procname);
+    if (sysctl(mib_model, 2, procname, &proclen, NULL, 0) != 0) {
+        snprintf(procname, sizeof(procname), "Unknown CPU");
+    }
+    #endif
+    size_t plen = strlen(procname);
+    while (plen > 0 && (procname[plen - 1] == ' ' || procname[plen - 1] == '\t' || procname[plen - 1] == '\n')) {
+        procname[--plen] = '\0';
+    }
+    #endif
     setlocale(LC_ALL, "");
     setlocale(LC_NUMERIC, "C");
     if (uname(&buffer) != 0) {
@@ -249,11 +247,18 @@ main(int argc, char *argv[]){
     cores = sysconf(_SC_NPROCESSORS_ONLN);
     allcores = sysconf(_SC_NPROCESSORS_CONF);
     #else
-    int mib_cpu[2] = {CTL_HW, HW_NCPU};
     int num_cpus = 1;
     size_t cpu_len = sizeof(num_cpus);
-    if (sysctl(mib_cpu, 2, &num_cpus, &cpu_len, NULL, 0) == 0) cores = num_cpus;
-    allcores = cores;
+    if (sysctlbyname("kern.smp.cpus", &num_cpus, &cpu_len, NULL, 0) == 0) {
+        cores = num_cpus;
+    }
+    int max_cpus = num_cpus;
+    cpu_len = sizeof(max_cpus);
+    if (sysctlbyname("kern.smp.maxcpus", &max_cpus, &cpu_len, NULL, 0) == 0) {
+        allcores = max_cpus;
+    } else {
+        allcores = cores;
+    }
     #endif
     if (cores < 1) cores = 1;
     #if defined(__FreeBSD__)
@@ -292,7 +297,7 @@ main(int argc, char *argv[]){
                 printf("%s ", buffer.nodename);
                 break;
             case 'p':
-                printf("%s ", buffer.machine);
+                printf("%s ", procname);
                 break;
             case 'o':
                 printf("%s ", os_userland);
@@ -311,15 +316,15 @@ main(int argc, char *argv[]){
                 break;
             case '?':
                 printf("\nusage: bname [-%s]\n"
-                    "   -A  print all available cores. (Online / All)\n"
-                    "   -a  Show important information.\n"
-                    "   -b  Show buildid. (Freebsd only)\n"
-                    "   -F  Show Neofetch like panel, blocks other flags.\n"
-                    "   -m  Show Machine architecture.\n"
-                    "   -N  Print the number of processors. (nproc replacement)\n"
+                    "   -A  print all available cores (Online / All)\n"
+                    "   -a  Show important information\n"
+                    "   -b  Show buildid (Freebsd only)\n"
+                    "   -F  Show Neofetch like panel, blocks other flags\n"
+                    "   -m  Show Machine architecture\n"
+                    "   -N  Print the number of processors (nproc replacement)\n"
                     "   -n  Show network node hostname\n"
                     "   -o  Show userland operating system name\n"
-                    "   -p  Show processor architecture\n"
+                    "   -p  Show processor model string\n"
                     "   -r  Show kernel release\n"
                     "   -s  Show kernel name\n"
                     "   -U  Show userland version integer. (FreeBSD only)\n"
