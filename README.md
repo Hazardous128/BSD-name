@@ -3,8 +3,11 @@
 **A modern, portable replacement for `uname`. Because system information should be more than just a string.**
 
 *Author: Hazardous (KernelFlare)*
+
 *Document author: DeepSeek*
+
 *Version: 26.10.11*
+
 *License: BSD-3-Clause*
 
 ---
