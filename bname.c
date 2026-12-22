@@ -2,7 +2,6 @@
 #include <stdio.h>
 #include <unistd.h>
 #include <stdlib.h>
-#include <sys/sysctl.h>
 #include <sys/utsname.h>
 #include <string.h>
 #include <locale.h>
